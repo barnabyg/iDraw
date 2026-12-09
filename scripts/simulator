@@ -1,0 +1,49 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")/.."
+device=${SIMULATOR_ID:-$(xcrun simctl list devices available | awk '/iDraw prototype \(/ && !id {gsub(/[()]/,"",$3); id=$3} END {print id}')}
+if [[ -z "$device" ]]; then
+  device=$(xcrun simctl create 'iDraw prototype' 'iPhone 13')
+fi
+args=(-project iDraw.xcodeproj -scheme iDraw -destination "id=$device" -derivedDataPath .build/Xcode)
+# Xcode runs the metadata processor even for targets without App Intents.
+# Keep its diagnostic visible and reject other build warnings.
+checked_build() {
+  xcodebuild "$@" 2>&1 | awk '
+    { print }
+    /warning:/ && !/appintentsmetadataprocessor.*warning: Metadata extraction skipped, no AppIntents.framework dependency found$/ { failed=1 }
+    END { exit failed }
+  '
+}
+case ${1:-run} in
+  run)
+    xcrun simctl bootstatus "$device" -b
+    xcodebuild "${args[@]}" -configuration Debug build
+    xcrun simctl install "$device" .build/Xcode/Build/Products/Debug-iphonesimulator/iDraw.app
+    developer=$(xcode-select -p)
+    if [[ -d "$developer/../Applications/DeviceHub.app" ]]; then
+      open "$developer/../Applications/DeviceHub.app"
+    else
+      open "$developer/Applications/Simulator.app" --args -CurrentDeviceUDID "$device"
+    fi
+    xcrun simctl launch --terminate-running-process "$device" org.idraw.prototype
+    ;;
+  verify)
+    files=(App/*.swift UITests/*.swift GlyphScore/Package.swift GlyphScore/{Sources,Tests}/*/*.swift)
+    for file in "${files[@]}"; do
+      xcrun swift-format format "$file" | diff -u "$file" -
+    done
+    xcrun swift-format lint --strict "${files[@]}"
+    swift build --package-path GlyphScore -Xswiftc -warnings-as-errors
+    checked_build "${args[@]}" -configuration Debug analyze
+    swift test --package-path GlyphScore -Xswiftc -warnings-as-errors
+    checked_build "${args[@]}" -parallel-testing-enabled NO test
+    swift package --package-path GlyphScore dump-package | python3 -c 'import json,sys; assert not json.load(sys.stdin)["dependencies"]'
+    if grep -En -- 'BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY|gh[pousr]_[[:alnum:]]{36}|AKIA[A-Z0-9]{16}' "${files[@]}" iDraw.xcodeproj/project.pbxproj; then
+      exit 1
+    fi
+    swift build --package-path GlyphScore -c release -Xswiftc -warnings-as-errors
+    checked_build -project iDraw.xcodeproj -scheme iDraw -derivedDataPath .build/Xcode -configuration Release -destination 'generic/platform=iOS' CODE_SIGNING_ALLOWED=NO build
+    ;;
+  *) exit 2 ;;
+esac
