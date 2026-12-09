@@ -7,11 +7,12 @@ if [[ -z "$device" ]]; then
 fi
 args=(-project iDraw.xcodeproj -scheme iDraw -destination "id=$device" -derivedDataPath .build/Xcode)
 # Xcode runs the metadata processor even for targets without App Intents.
-# Keep its diagnostic visible and reject other build warnings.
+# Xcode 26 and 27 phrase this one diagnostic differently. Recheck when adding intents.
 checked_build() {
   xcodebuild "$@" 2>&1 | awk '
+    /appintentsmetadataprocessor.*warning: Metadata extraction skipped(, no AppIntents[.]framework dependency found|[.] No AppIntents[.]framework dependency found[.])$/ { next }
     { print }
-    /warning:/ && !/appintentsmetadataprocessor.*warning: Metadata extraction skipped, no AppIntents.framework dependency found$/ { failed=1 }
+    /warning:/ { failed=1 }
     END { exit failed }
   '
 }
