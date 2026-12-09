@@ -122,6 +122,7 @@
 				CODE_SIGN_STYLE = Automatic;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				ONLY_ACTIVE_ARCH = YES;
+				COPY_PHASE_STRIP = NO;
 				ENABLE_TESTABILITY = YES;
 			};
 			name = Debug;
