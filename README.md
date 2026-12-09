@@ -28,6 +28,6 @@ The score measures this trace against this guide. It has not been calibrated as 
 
 ## Verification
 
-Run `./scripts/simulator verify` from the root. The CI configuration targets Xcode 27.2, including its Swift compiler, formatter, analyser and XCTest. The command checks formatting, lint, compilation, analysis, package tests, simulator interaction, the dependency-free manifest, common secret patterns and release builds including an unsigned iPhone build. The secret check is limited to common key formats. There are no external packages to scan for advisories. Signing and distribution are outside this prototype.
+Run `./scripts/simulator verify` from the root. The prototype was tested locally with Xcode 27.2. GitHub CI uses Xcode 26.6, including its Swift compiler, formatter, analyser and XCTest. The command checks formatting, lint, compilation, analysis, package tests, simulator interaction, the dependency-free manifest, common secret patterns and release builds including an unsigned iPhone build. The secret check is limited to common key formats. There are no external packages to scan for advisories. Signing and distribution are outside this prototype.
 
 Xcode 27.2 may report “Metadata extraction skipped, no AppIntents.framework dependency found” for the app and UI test bundle. This specific tool diagnostic is expected because neither declares Siri or Shortcuts intents. Revisit when adding intents or changing Xcode. Swift compiler warnings remain errors.
